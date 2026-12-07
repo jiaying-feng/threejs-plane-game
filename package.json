@@ -1,0 +1,27 @@
+{
+  "name": "threejs-plane-game",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite --host 0.0.0.0",
+    "dev:https": "vite --host 0.0.0.0 --port 5174 --mode https",
+    "build": "vite build",
+    "preview": "vite preview --host 0.0.0.0",
+    "server": "node server/index.js",
+    "start": "node server/index.js",
+    "dev:api": "node server/index.js",
+    "cert": "node scripts/generate-cert.mjs",
+    "start:https": "node scripts/start-https.mjs",
+    "package": "node scripts/package-game.mjs"
+  },
+  "dependencies": {
+    "three": "^0.160.0"
+  },
+  "devDependencies": {
+    "@vitejs/plugin-basic-ssl": "^1.2.0",
+    "qrcode": "^1.5.4",
+    "selfsigned": "^5.5.0",
+    "vite": "^5.4.0"
+  }
+}

@@ -1,0 +1,9 @@
+node_modules/
+dist/
+releases/
+server/certs/
+server/data/scores.json
+.playwright-cli/
+cloudflared.*.log
+*.log
+*.err
