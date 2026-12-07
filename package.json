@@ -13,7 +13,8 @@
     "dev:api": "node server/index.js",
     "cert": "node scripts/generate-cert.mjs",
     "start:https": "node scripts/start-https.mjs",
-    "package": "node scripts/package-game.mjs"
+    "package": "node scripts/package-game.mjs",
+    "package:delivery": "node scripts/package-delivery.mjs"
   },
   "dependencies": {
     "three": "^0.160.0"
