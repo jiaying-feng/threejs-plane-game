@@ -1,4 +1,5 @@
 import { Game } from './core/Game.js';
+import { CONFIG } from './config.js';
 
 const canvas = document.getElementById('game-canvas');
 const hud = document.getElementById('hud');
@@ -69,7 +70,7 @@ hud.innerHTML = `
     <div class="boss-reward-grid">
       <button type="button" data-reward="weapon">武器改装<small>伤害 +10%</small></button>
       <button type="button" data-reward="shield">护盾补给<small>护盾 +2</small></button>
-      <button type="button" data-reward="score">分数加成<small>本关分数 ×1.5</small></button>
+      <button type="button" data-reward="score">分数加成<small>固定 +${CONFIG.score.bossScoreReward} 分</small></button>
     </div>
   </div>
   <div id="result-panel" class="result-panel">

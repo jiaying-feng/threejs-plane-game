@@ -4,9 +4,9 @@ import { ShipFactory } from '../factories/ShipFactory.js';
 import { rand } from '../core/Utils.js';
 
 const TYPE_STATS = {
-  charger: { hp: 2, score: 10, radius: 0.55 },
-  snake: { hp: 3, score: 20, radius: 0.65 },
-  shooter: { hp: 4, score: 30, radius: 0.75 },
+  charger: { hp: 2, radius: 0.55 },
+  snake: { hp: 3, radius: 0.65 },
+  shooter: { hp: 4, radius: 0.75 },
 };
 
 export class Enemy {
@@ -18,7 +18,7 @@ export class Enemy {
     scene.add(this.object);
 
     this.radius = this.stats.radius;
-    this.score = this.stats.score;
+    this.score = CONFIG.score.killBase[type] || 10;
     this.hp = this.stats.hp;
     this.age = 0;
     this.fireTimer = 0;
@@ -38,19 +38,19 @@ export class Enemy {
     this.affix = affix;
     this.shieldHp = 0;
     this.object.scale.setScalar(1);
-    this.score = this.stats.score;
+    this.score = CONFIG.score.killBase[this.type] || 10;
     this.hp = this.stats.hp + Math.floor((level - 1) / 2);
 
     if (affix === 'armored') {
       this.hp = Math.ceil(this.hp * 1.5);
-      this.score *= 2;
+      this.score = Math.round(this.score * CONFIG.score.affixMultiplier.armored);
       this.object.scale.setScalar(1.18);
     } else if (affix === 'shielded') {
       this.shieldHp = 2 + Math.floor(level / 3);
-      this.score = Math.round(this.score * 1.5);
+      this.score = Math.round(this.score * CONFIG.score.affixMultiplier.shielded);
       this.object.scale.setScalar(1.08);
     } else if (affix === 'splitter') {
-      this.score = Math.round(this.score * 1.5);
+      this.score = Math.round(this.score * CONFIG.score.affixMultiplier.splitter);
       this.object.scale.setScalar(1.12);
     }
     this.baseX = x;

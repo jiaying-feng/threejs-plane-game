@@ -1,5 +1,7 @@
-const COMBO_WINDOW = 4;
-const RECOVER_WINDOW = 2;
+import { CONFIG } from '../config.js';
+
+const COMBO_WINDOW = CONFIG.score.comboWindow;
+const RECOVER_WINDOW = CONFIG.score.recoverWindow;
 
 export class ScoreSystem {
   constructor() {
@@ -25,7 +27,7 @@ export class ScoreSystem {
 
     this.timer -= dt;
     if (this.timer <= 0) {
-      this.decayMultiplier = this.multiplier * 0.5;
+      this.decayMultiplier = this.multiplier * CONFIG.score.comboDecay;
       this.combo = 0;
       this.multiplier = Math.max(1, this.decayMultiplier);
       this.timer = 0;
@@ -33,12 +35,16 @@ export class ScoreSystem {
     }
   }
 
-  onKill(baseScore = 10) {
-    const recovered = this.recoverTimer > 0 ? this.decayMultiplier * 0.8 : 0;
+  onKill(baseScore = CONFIG.score.killBase.charger) {
+    const recovered =
+      this.recoverTimer > 0 ? this.decayMultiplier * CONFIG.score.comboRecover : 0;
     this.combo++;
     this.timer = COMBO_WINDOW;
-    const computed = Math.min(5, 1 + Math.floor(this.combo / 3) * 0.5);
-    this.multiplier = Math.min(5, Math.max(computed, recovered));
+    const computed = Math.min(
+      CONFIG.score.comboMax,
+      1 + Math.floor(this.combo / CONFIG.score.comboStepKills) * CONFIG.score.comboStep,
+    );
+    this.multiplier = Math.min(CONFIG.score.comboMax, Math.max(computed, recovered));
     this.decayMultiplier = 0;
     this.recoverTimer = 0;
 

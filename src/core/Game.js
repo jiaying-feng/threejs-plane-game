@@ -88,7 +88,7 @@ export class Game {
     this.bossSystem = new BossSystem(this.scene);
     this.level = 1;
     this.unlockedWeaponLevel = 1;
-    this.nextBossScore = 800;
+    this.nextBossScore = CONFIG.score.bossFirstAt;
     this.inventory = Object.fromEntries(POWERUP_TYPES.map((type) => [type, 0]));
     this.itemCooldown = 0;
     this.itemCooldownMax = 6;
@@ -379,12 +379,14 @@ export class Game {
       });
       this.collisionSystem.update();
       this.scoreSystem.update(dt);
-      if (this.scoreSystem.combo === 0) this.nextComboChest = 10;
+      if (this.scoreSystem.combo === 0) this.nextComboChest = CONFIG.score.comboChestEvery;
       if (this.scoreSystem.combo >= this.nextComboChest) {
         this.powerUpSystem.spawnRandom(this.player.position, this.player.position, 2);
-        this.scoreSystem.onBonus(100);
-        this._showBanner(`连击 ${this.nextComboChest} 宝箱！+100`);
-        this.nextComboChest += 10;
+        this.scoreSystem.onBonus(CONFIG.score.comboChestBonus);
+        this._showBanner(
+          `连击 ${this.nextComboChest} 宝箱！+${CONFIG.score.comboChestBonus}`,
+        );
+        this.nextComboChest += CONFIG.score.comboChestEvery;
       }
       if (this.missionSystem.onCombo(this.scoreSystem.multiplier)) this._completeMission();
       const freshAchievements = this.achievementSystem.update(this.stats);
@@ -393,7 +395,7 @@ export class Game {
       }
       this._updateWeaponUnlocks();
       if (!this.bossSystem.active && this.scoreSystem.score >= this.nextBossScore) {
-        this.nextBossScore += 1200;
+        this.nextBossScore += CONFIG.score.bossScoreStep;
         this._spawnBoss(
           this.level,
           BOSS_VARIANTS[(this.level - 1) % BOSS_VARIANTS.length],
@@ -630,7 +632,12 @@ export class Game {
       this.stats.bossDamage += bullet.damage;
     }
     const multiplier = this.scoreSystem.multiplier;
-    const tier = multiplier >= 4 ? 3 : multiplier >= 2 ? 2 : 1;
+    const tier =
+      multiplier >= CONFIG.score.comboMax - 0.25
+        ? 3
+        : multiplier >= CONFIG.score.comboMax - 0.5
+          ? 2
+          : 1;
     const color = tier === 3 ? 0xff2e5f : tier === 2 ? 0xffd34f : 0xffe08a;
     if (tier >= 2) this.particleSystem.explode(bullet.position, color, tier * 3);
     if (tier === 3) this.shakeTimer = 0.12;
@@ -663,9 +670,9 @@ export class Game {
 
   _completeMission() {
     if (this.missionSystem.mission?.type === 'noHit') this.stats.noHitMissions++;
-    this.scoreSystem.onBonus(200);
+    this.scoreSystem.onBonus(CONFIG.score.missionBonus);
     this.powerUpSystem.spawnRandom(this.player.position, this.player.position, 1);
-    this._showBanner('任务完成 +200 · 奖励道具');
+    this._showBanner(`任务完成 +${CONFIG.score.missionBonus} · 奖励道具`);
   }
 
   _onBossPhase(phase) {
@@ -740,7 +747,7 @@ export class Game {
       this.player.addShield();
       message = '护盾 +2';
     } else if (type === 'score') {
-      const bonus = Math.floor(this.scoreSystem.score * 0.5);
+      const bonus = CONFIG.score.bossScoreReward;
       this.scoreSystem.onBonus(bonus);
       message = `分数 +${bonus}`;
     }
@@ -769,9 +776,15 @@ export class Game {
         this._showBanner('分裂敌机出现！');
       }
       if (this.missionSystem.onEnemyKilled(enemy)) this._completeMission();
-      const tier = this.scoreSystem.multiplier;
-      const color = tier >= 4 ? 0xff2e5f : tier >= 2 ? 0xffd34f : 0xff6a3c;
-      this.particleSystem.explode(enemy.position, color, 24 + Math.floor(tier * 4));
+      const multiplier = this.scoreSystem.multiplier;
+      const tier =
+        multiplier >= CONFIG.score.comboMax - 0.25
+          ? 3
+          : multiplier >= CONFIG.score.comboMax - 0.5
+            ? 2
+            : 1;
+      const color = tier === 3 ? 0xff2e5f : tier === 2 ? 0xffd34f : 0xff6a3c;
+      this.particleSystem.explode(enemy.position, color, 24 + tier * 4);
       const dropChance = enemy.type === 'shooter' ? 0.4 : 0.22;
       const dropMultiplier =
         (this.environment === 'rich' ? 1.6 : 1) *
@@ -796,13 +809,13 @@ export class Game {
     this.stats.bossKills++;
     this.audioSystem.boss();
     this.particleSystem.explode(boss.position, 0xffd34f, 60);
-    this.scoreSystem.onBonus(2000 * this.level);
+    this.scoreSystem.onBonus(CONFIG.score.bossBonusPerLevel * this.level);
     if (this.missionSystem.onBossKilled()) this._completeMission();
     this.powerUpSystem.spawnRandom(boss.position, this.player.position, 6 + this.level);
     this.level++;
     this.waveManager.level = this.level;
     this.waveManager.pauseSpawning(8);
-    this.nextBossScore = this.scoreSystem.score + 1000;
+    this.nextBossScore = this.scoreSystem.score + CONFIG.score.bossAfterBonus;
     this._showBossReward();
   }
 
@@ -814,8 +827,8 @@ export class Game {
       this.player.invulnerable = 0.6;
       this.particleSystem.explode(this.player.position, 0x4fe0ff, 14);
       if (perfect) {
-        this.scoreSystem.onBonus(100);
-        this._showBanner('完美格挡 +100');
+        this.scoreSystem.onBonus(CONFIG.score.perfectBlockBonus);
+        this._showBanner(`完美格挡 +${CONFIG.score.perfectBlockBonus}`);
       } else {
         this._showBanner('护盾抵消');
       }
@@ -1075,7 +1088,7 @@ export class Game {
     this.lastPickedType = type;
     this.audioSystem.pickup();
     this.inventory[type] = Math.min(3, this.inventory[type] + 1);
-    this.scoreSystem.onBonus(50);
+    this.scoreSystem.onBonus(CONFIG.score.pickupBonus);
     this.particleSystem.spark(this.player.position, 0xffffff);
     this._showBanner(`${POWERUP_LABELS[type]} 已收纳 · 按 ${POWERUP_KEYS[type]} 使用`);
     if (this._itemToggleEl) {
@@ -1189,8 +1202,8 @@ export class Game {
       if (next > this.player.weaponLevel) {
         this.player.weaponLevel = next;
       } else {
-        this.scoreSystem.onBonus(100);
-        message = '武器已达解锁上限 +100';
+        this.scoreSystem.onBonus(CONFIG.score.weaponCapBonus);
+        message = `武器已达解锁上限 +${CONFIG.score.weaponCapBonus}`;
       }
     } else if (type === 'speed') {
       this.player.speedBoostTimer = 6;
@@ -1203,8 +1216,8 @@ export class Game {
       }
     } else if (type === 'bomb') {
       if (this.player.hp <= 2) {
-        this.scoreSystem.onBonus(200);
-        message = '绝境炸弹 +200';
+        this.scoreSystem.onBonus(CONFIG.score.desperateBombBonus);
+        message = `绝境炸弹 +${CONFIG.score.desperateBombBonus}`;
       }
       this._useBomb();
     }
@@ -1216,7 +1229,7 @@ export class Game {
     if (!this._comboPopEl) return;
     const multiplier = this.scoreSystem.multiplier;
     this._comboPopEl.textContent = `x${multiplier.toFixed(1)} COMBO  +${gained}`;
-    this._comboPopEl.classList.toggle('hot', multiplier >= 2);
+    this._comboPopEl.classList.toggle('hot', multiplier >= CONFIG.score.comboMax - 0.5);
     this._comboPopEl.classList.remove('pop');
     void this._comboPopEl.offsetWidth;
     this._comboPopEl.classList.add('pop');
@@ -1228,7 +1241,7 @@ export class Game {
     this.stats.bombKills += killed.length;
     for (const enemy of killed) {
       this.particleSystem.explode(enemy.position, 0xffd34f, 20);
-      this.scoreSystem.onBonus(Math.floor(enemy.score / 2));
+      this.scoreSystem.onBonus(Math.floor(enemy.score * CONFIG.score.bombKillFactor));
     }
   }
 
@@ -1273,7 +1286,7 @@ export class Game {
     this.scene.fog.far = 95;
     this.level = 1;
     this.unlockedWeaponLevel = 1;
-    this.nextBossScore = 800;
+    this.nextBossScore = CONFIG.score.bossFirstAt;
     this.gameOver = false;
     this._boardOpen = false;
     this._submitting = false;

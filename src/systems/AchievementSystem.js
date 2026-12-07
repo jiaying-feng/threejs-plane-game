@@ -1,7 +1,13 @@
+import { CONFIG } from '../config.js';
+
 const STORAGE_KEY = 'threejs-plane-achievements';
 
 const DEFINITIONS = [
-  { id: 'comboMaster', name: '连击大师', test: (s) => s.maxCombo >= 4 },
+  {
+    id: 'comboMaster',
+    name: '连击大师',
+    test: (s) => s.maxCombo >= CONFIG.score.comboMasterThreshold,
+  },
   { id: 'bossHunter', name: 'Boss 猎人', test: (s) => s.bossKills >= 3 },
   { id: 'noHitWave', name: '无伤通关', test: (s) => s.noHitMissions >= 1 },
   { id: 'bombMaster', name: '清屏专家', test: (s) => s.bombKills >= 10 },
