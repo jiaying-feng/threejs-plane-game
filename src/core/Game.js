@@ -515,6 +515,7 @@ export class Game {
     this._qrCloseEl = this.hud.querySelector('#qr-close');
     this._qrImageEl = this.hud.querySelector('#qr-image');
     this._qrUrlEl = this.hud.querySelector('#qr-url');
+    this._qrNoteEl = this.hud.querySelector('#qr-note');
     this._qrCopyEl = this.hud.querySelector('#qr-copy');
     this._qrUrl = '';
   }
@@ -883,7 +884,7 @@ export class Game {
   }
 
   async _copyGameLink() {
-    const url = window.location.href;
+    const url = `${window.location.origin}${window.location.pathname}`;
     try {
       await navigator.clipboard.writeText(url);
       this._showBanner('游戏链接已复制，可直接分享');
@@ -892,7 +893,30 @@ export class Game {
     }
   }
 
+  _isPublicSecureHost() {
+    const host = window.location.hostname;
+    if (window.location.protocol !== 'https:') return false;
+    if (host === 'localhost' || host === '127.0.0.1' || host === '::1') return false;
+    if (/^10\./.test(host)) return false;
+    if (/^192\.168\./.test(host)) return false;
+    if (/^172\.(1[6-9]|2\d|3[01])\./.test(host)) return false;
+    if (/^169\.254\./.test(host)) return false;
+    return true;
+  }
+
   async _resolvePhoneUrl() {
+    if (this._isPublicSecureHost()) {
+      const url = `${window.location.origin}${window.location.pathname}`;
+      this._qrUrl = url;
+      if (this._qrUrlEl) this._qrUrlEl.textContent = url;
+      if (this._qrNoteEl) {
+        this._qrNoteEl.textContent = '这是公网 HTTPS 地址，在任何网络下都可打开。扫码或复制后即可直接进入游戏，体感控制可用。';
+      }
+      return url;
+    }
+    if (this._qrNoteEl) {
+      this._qrNoteEl.textContent = '手机与电脑需在同一 WiFi。首次打开自签 HTTPS 时请点“继续访问”。';
+    }
     let url = window.location.href;
     try {
       const response = await fetch('/api/lan-urls');

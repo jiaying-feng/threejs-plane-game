@@ -109,7 +109,7 @@ hud.innerHTML = `
     </div>
     <img id="qr-image" class="qr-image" alt="游戏访问二维码" />
     <div id="qr-url" class="qr-url"></div>
-    <div class="qr-note">手机与电脑需在同一 WiFi。首次打开自签 HTTPS 时请点“继续访问”。</div>
+    <div id="qr-note" class="qr-note">手机与电脑需在同一 WiFi。首次打开自签 HTTPS 时请点“继续访问”。</div>
     <button id="qr-copy" type="button">复制此地址</button>
   </div>
   <div class="hint">鼠标瞄准并驾驶 · 准星自动吸附 · 按住 F 聚焦 · 1/2/3 或滚轮切换武器 · 空格用最近道具 · Z/X/C/V/B 使用道具 · R 重开</div>
