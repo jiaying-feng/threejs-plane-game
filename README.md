@@ -278,3 +278,59 @@ releases/
 说明：仓库已包含 `render.yaml`，构建命令会自动安装依赖并执行 `npm run build`，无需手动上传 `dist/`。
 
 免费版限制：15 分钟无访问会休眠，下次打开需等待约 30–60 秒唤醒；服务重启后在线排行榜会清空（本地最高分仍保存在各浏览器 `localStorage`）。若需持久排行榜，可后续接入外部数据库。
+
+## 12. 公网部署（Cloudflare Workers，前后端同域）
+
+仓库已包含 `wrangler.jsonc` 与 `worker.js`，前端页面与排行榜 API 部署在同一个 Worker 上，不存在跨域问题。
+
+1. 在 Cloudflare Workers 中连接 GitHub 仓库，配置：
+   - Build command: `npm run build`
+   - Deploy command: `npx wrangler deploy`
+2. 部署完成后得到形如 `https://threejs-plane-game.<子域>.workers.dev/` 的地址。
+3. 打开该地址即可游玩，排行榜接口为同域的 `/api/*`。
+
+### 排行榜接口说明
+
+| 接口 | 方法 | 参数 | 说明 |
+|---|---|---|---|
+| `/api/health` | GET | 无 | 健康检查 |
+| `/api/scores?limit=20` | GET | `limit`（1–100） | 排行榜 |
+| `/api/scores` | POST | JSON：`clientId`、`name`、`score`、`wave`、`level`、`device` | 提交成绩 |
+| `/api/me?clientId=xxx` | GET | `clientId` | 查询本人成绩与排名 |
+| `/api/lan-urls` | GET | 无 | 返回当前公网地址，供游戏内二维码使用 |
+
+- **接口来源**：与前端同域部署的 `worker.js`，无需第三方账号。
+- **认证方式**：无认证、匿名提交。玩家身份由浏览器随机生成的 `clientId` 区分，服务端不收集姓名、手机号、IP 或精确位置。
+- **CORS**：Worker 按请求 `Origin` 反射 `Access-Control-Allow-Origin`，并处理 `OPTIONS` 预检，前后端分离部署也可调用。
+- **错误处理**：请求 5 秒超时；HTTP 错误码与 `ok:false` 响应会转成提示；排行榜不可用时 UI 自动降级为本地最高分。
+
+### 排行榜持久化（可选）
+
+默认使用 Worker 实例内存，重启后记录会清空。如需持久化：
+
+1. 在 Cloudflare 控制台创建 KV namespace，例如 `threejs-plane-scores`。
+2. 在 `wrangler.jsonc` 中增加绑定（把 `ID` 换成控制台显示的实际值）：
+   ```jsonc
+   "kv_namespaces": [
+     { "binding": "SCORES_KV", "id": "YOUR_KV_NAMESPACE_ID" }
+   ]
+   ```
+3. 重新部署。Worker 检测到 `SCORES_KV` 后会自动把排行榜写入 KV。
+
+### 前后端分离（可选）
+
+如果前端部署在其他平台，构建时指定 API 绝对地址即可：
+
+```bash
+VITE_API_BASE=https://threejs-plane-game.<子域>.workers.dev npm run build
+```
+
+前端请求地址统一由 `src/api.js` 生成，默认空前缀（同域相对路径），无需改动各调用点。
+
+### 本地验证
+
+```bash
+npm run build
+npx wrangler dev --local --port 8787
+# 另开终端：curl http://127.0.0.1:8787/api/health
+```

@@ -6,5 +6,6 @@ server/data/scores.json
 .playwright-cli/
 cloudflared.*.log
 cloudflared.exe
+.wrangler/
 *.log
 *.err

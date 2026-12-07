@@ -1,3 +1,5 @@
+import { apiUrl } from '../api.js';
+
 const LOCAL_KEY = 'threejs-plane-local-best-v1';
 const CLIENT_KEY = 'threejs-plane-client-id-v1';
 const NAME_KEY = 'threejs-plane-player-name-v1';
@@ -104,7 +106,7 @@ export class ScoreService {
 
   async submit(result, name) {
     const playerName = this.setName(name || this.name);
-    const data = await this._request('/api/scores', {
+    const data = await this._request(apiUrl('/api/scores'), {
       method: 'POST',
       body: JSON.stringify({
         clientId: this.clientId,
@@ -119,10 +121,10 @@ export class ScoreService {
   }
 
   async fetchBoard(limit = 20) {
-    return this._request(`/api/scores?limit=${limit}`);
+    return this._request(apiUrl(`/api/scores?limit=${limit}`));
   }
 
   async fetchMe() {
-    return this._request(`/api/me?clientId=${encodeURIComponent(this.clientId)}`);
+    return this._request(apiUrl(`/api/me?clientId=${encodeURIComponent(this.clientId)}`));
   }
 }

@@ -22,6 +22,7 @@ import {
   POWERUP_ICONS,
 } from '../entities/PowerUp.js';
 import { CONFIG } from '../config.js';
+import { apiUrl } from '../api.js';
 import { damp, rand, randInt, setSeed, getSeed } from './Utils.js';
 import { BOSS_VARIANTS, BOSS_VARIANT_NAMES } from '../entities/Boss.js';
 
@@ -919,7 +920,7 @@ export class Game {
     }
     let url = window.location.href;
     try {
-      const response = await fetch('/api/lan-urls');
+      const response = await fetch(apiUrl('/api/lan-urls'));
       const data = await response.json();
       if (data.ok && Array.isArray(data.urls) && data.urls.length) {
         url = data.urls[0];
