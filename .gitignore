@@ -3,6 +3,7 @@ dist/
 releases/
 server/certs/
 server/data/scores.json
+server/data/players.json
 .playwright-cli/
 cloudflared.*.log
 cloudflared.exe

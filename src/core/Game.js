@@ -114,6 +114,7 @@ export class Game {
 
     this.gameOver = false;
     this.paused = false;
+    this._boardTimer = null;
 
     this._cacheHud();
     this._bindHudEvents();
@@ -344,6 +345,8 @@ export class Game {
       if (this.aimSystem.locked && !this._wasAimLocked) this.audioSystem.lock();
       this._wasAimLocked = this.aimSystem.locked;
       if (this.player.shouldFire) {
+        // 首次开火即视为“已登录并开始游玩”，登记累计玩家数
+        this.scoreService.registerPlay();
         this.bulletSystem.fireHero(
           this.player,
           this.player.weaponLevel,
@@ -503,6 +506,7 @@ export class Game {
     this._boardPanelEl = this.hud.querySelector('#board-panel');
     this._boardCloseEl = this.hud.querySelector('#board-close');
     this._boardRefreshEl = this.hud.querySelector('#board-refresh');
+    this._boardCountEl = this.hud.querySelector('#board-count');
     this._boardStatusEl = this.hud.querySelector('#board-status');
     this._boardMeEl = this.hud.querySelector('#board-me');
     this._boardListEl = this.hud.querySelector('#board-list');
@@ -760,6 +764,7 @@ export class Game {
   _onEnemyKilled(enemy, reason) {
     if (reason === 'shot') {
       const gained = this.scoreSystem.onKill(enemy.score);
+      this.scoreService.registerPlay();
       this.stats.kills++;
       this.stats.maxCombo = Math.max(this.stats.maxCombo, this.scoreSystem.multiplier);
       this.stats.bestHit = Math.max(this.stats.bestHit, gained);
@@ -860,6 +865,7 @@ export class Game {
     this._routePanelEl?.classList.remove('show');
     this._boardPanelEl?.classList.remove('show');
     this._boardOpen = false;
+    this._stopBoardRefresh();
 
     this._lastRun = {
       score: this.scoreSystem.score,
@@ -970,16 +976,19 @@ export class Game {
     if (this._submitting || !this._lastRun) return;
     this._submitting = true;
     if (this._scoreSubmitEl) this._scoreSubmitEl.disabled = true;
-    this._setSubmitStatus('正在保存…');
+    this._setSubmitStatus('正在提交…');
     try {
+      await this.scoreService.registerPlay();
       const data = await this.scoreService.submit(
         this._lastRun,
         this._playerNameEl?.value || '',
       );
+      const scope = data.source === 'online' ? '全球' : '本地';
+      const total = data.totalPlayers ? ` · 累计 ${data.totalPlayers} 位玩家` : '';
       this._setSubmitStatus(
-        data.updated
-          ? `已保存到本地排行榜 · 本机第 ${data.rank ?? 1} 名`
-          : `已保留历史最高分 · 本机第 ${data.rank ?? '-'} 名`,
+        (data.updated
+          ? `提交成功 · ${scope}第 ${data.rank ?? 1} 名`
+          : `已保留历史最高分 · ${scope}第 ${data.rank ?? '-'} 名`) + total,
       );
       this.audioSystem.ui();
       if (this._boardOpen) this._refreshBoard();
@@ -991,6 +1000,22 @@ export class Game {
     }
   }
 
+  _stopBoardRefresh() {
+    if (this._boardTimer) {
+      clearInterval(this._boardTimer);
+      this._boardTimer = null;
+    }
+  }
+
+  _scheduleBoardRefresh() {
+    this._stopBoardRefresh();
+    // 在线服务不可用时停止自动轮询，避免持续产生失败请求
+    if (this.scoreService.source !== 'online') return;
+    this._boardTimer = setInterval(() => {
+      if (this._boardOpen) this._refreshBoard();
+    }, 5000);
+  }
+
   _showBoard() {
     if (this.rewardPending || this._routePanelEl?.classList.contains('show')) return;
     this._boardOpen = true;
@@ -999,53 +1024,67 @@ export class Game {
     this._boardPanelEl?.classList.add('show');
     this.audioSystem.ui();
     this._refreshBoard();
+    this._scheduleBoardRefresh();
   }
 
   _closeBoard() {
     if (!this._boardOpen) return;
     this._boardOpen = false;
+    this._stopBoardRefresh();
     this._boardPanelEl?.classList.remove('show');
     this.paused = this.gameOver;
   }
 
   async _refreshBoard() {
     if (!this._boardStatusEl) return;
-    this._boardStatusEl.textContent = '正在读取本地排行榜…';
+    this._boardStatusEl.textContent = '正在读取全球排行榜…';
     this._boardStatusEl.classList.remove('error');
     try {
-      const [board, me] = await Promise.all([
+      const [stats, board, me] = await Promise.all([
+        this.scoreService.fetchStats(),
         this.scoreService.fetchBoard(20),
         this.scoreService.fetchMe(),
       ]);
-      this._renderBoard(board, me);
+      this._renderBoard(board, me, stats);
+      this._scheduleBoardRefresh();
     } catch {
-      this._boardStatusEl.textContent = `本地排行榜读取失败（${this.scoreService.lastError || '存储不可用'}），仅显示本次最高分`;
+      this._boardStatusEl.textContent = `排行榜读取失败（${this.scoreService.lastError || '服务不可用'}），仅显示本次最高分`;
       this._boardStatusEl.classList.add('error');
       const local = this.scoreService.localBest;
       this._renderBoard(
-        { totalPlayers: 0, scores: [] },
+        { source: 'local', totalPlayers: 0, totalScores: 0, scores: [] },
         { entry: local.score ? local : null, rank: null },
+        { totalPlayers: 0 },
       );
     }
   }
 
-  _renderBoard(board, me) {
+  _renderBoard(board, me, stats = {}) {
+    const online = board.source === 'online';
+    const scope = online ? '全球排行榜' : '本地模式（在线服务不可用）';
+    const totalPlayers = Number(stats.totalPlayers ?? board.totalPlayers ?? 0);
+    if (this._boardCountEl) {
+      this._boardCountEl.textContent = `累计玩家：${totalPlayers} 人${online ? '' : ' · 仅本机'}`;
+    }
     if (this._boardStatusEl && !this._boardStatusEl.classList.contains('error')) {
-      this._boardStatusEl.textContent = board.totalPlayers
-        ? `已保存 ${board.totalPlayers} 条本地记录 · 仅保存在当前浏览器`
-        : '暂无本地记录，成为第一名';
+      const totalScores = Number(board.totalScores ?? (board.scores || []).length);
+      const suffix = online ? ' · 每 5 秒自动刷新' : ' · 在线服务恢复后自动切换';
+      this._boardStatusEl.textContent = totalScores
+        ? `${scope} · ${totalScores} 条最高记录${suffix}`
+        : `${scope} · 暂无记录，成为第一名${suffix}`;
     }
     const local = this.scoreService.localBest;
     if (this._boardMeEl) {
       this._boardMeEl.textContent = '';
       const label = document.createElement('strong');
       label.textContent = '我的记录：';
-      const online = me?.entry?.score || 0;
+      const best = me?.entry?.score || 0;
       this._boardMeEl.append(
         label,
         document.createTextNode(
-          `本次最高 ${local.score || 0} 分 · 本地记录 ${online} 分` +
-            (me?.rank ? ` · 本机第 ${me.rank} 名` : ''),
+          `本次最高 ${local.score || 0} 分 · ${online ? '全球' : '本地'}最高 ${best} 分` +
+            (me?.rank ? ` · 第 ${me.rank} 名` : '') +
+            (me?.entry?.playerId ? ` · 标识 ${me.entry.playerId}` : ''),
         ),
       );
     }
@@ -1056,20 +1095,20 @@ export class Game {
     if (!rows.length) {
       const empty = document.createElement('div');
       empty.className = 'board-empty';
-      empty.textContent = '还没有本地记录';
+      empty.textContent = online ? '还没有全球记录，成为第一名' : '还没有本地记录';
       list.append(empty);
       return;
     }
+    const myId =
+      me?.entry?.playerId || String(this.scoreService.clientId || '').slice(0, 8);
     for (const row of rows) {
       const element = document.createElement('div');
       element.className = 'board-row';
       if (row.rank <= 3) element.classList.add('top');
-      if (row.name === this.scoreService.name && row.score === local.score) {
-        element.classList.add('self');
-      }
+      if (row.playerId === myId) element.classList.add('self');
       const cells = [
         ['board-rank', `#${row.rank}`],
-        ['board-name', row.name],
+        ['board-name', `${row.playerId || '匿名'} · ${row.name}`],
         ['board-score', String(row.score)],
         ['board-wave', `W${row.wave}`],
       ];
@@ -1289,6 +1328,7 @@ export class Game {
     this.nextBossScore = CONFIG.score.bossFirstAt;
     this.gameOver = false;
     this._boardOpen = false;
+    this._stopBoardRefresh();
     this._submitting = false;
     this._lastRun = null;
     this._boardPanelEl?.classList.remove('show');

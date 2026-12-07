@@ -95,6 +95,7 @@ try {
   fs.copyFileSync(SERVER_SOURCE, path.join(stageDir, 'server', 'index.mjs'));
   fs.cpSync(certDir, path.join(stageDir, 'server', 'certs'), { recursive: true });
   fs.writeFileSync(path.join(stageDir, 'server', 'data', 'scores.json'), '[]\n', 'utf8');
+  fs.writeFileSync(path.join(stageDir, 'server', 'data', 'players.json'), '[]\n', 'utf8');
 
   const runtimeName = IS_WINDOWS ? 'node.exe' : 'node';
   fs.mkdirSync(path.join(stageDir, 'runtime'), { recursive: true });
@@ -263,10 +264,11 @@ try {
     'start.bat 默认仅本机；start-lan/start-https 会监听 0.0.0.0 供手机访问。',
     '',
     '六、成绩数据与隐私',
-    '个人最高分和本地排行榜都保存在当前浏览器的 localStorage 中，不会上传。',
-    '不收集姓名、手机号、IP、精确位置或登录信息，也不需要后端或 API Key。',
+    '个人最高分保存在当前浏览器；全球排行榜与累计玩家数由服务端存储。',
+    '服务端只保存匿名昵称、分数、波次、粗略设备类型和随机 clientId。',
+    '不收集姓名、手机号、IP、精确位置或登录信息，也不需要 API Key。',
     '昵称建议使用匿名昵称，不要填写真实姓名、学号或联系方式。',
-    '清除浏览器站点数据或更换浏览器后，本地排行榜不会同步。',
+    '本地服务数据文件为 server/data/scores.json 与 server/data/players.json。',
     '',
     '七、目录说明',
     'dist/                  游戏页面与静态资源',

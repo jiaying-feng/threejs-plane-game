@@ -955,6 +955,13 @@ iframe[src*="netlify"],
   font-weight: 800;
 }
 
+.hud .board-count {
+  margin: -4px 0 10px;
+  color: #8fffe0;
+  font-size: 14px;
+  font-weight: 700;
+}
+
 .hud .board-status,
 .hud .board-me {
   margin-bottom: 10px;

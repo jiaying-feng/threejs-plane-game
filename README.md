@@ -8,7 +8,7 @@
 - **游玩方式**：打开网页即可游玩，无需安装客户端
 - **支持设备**：桌面电脑、手机、平板
 - **控制方式**：键盘、鼠标、触摸拖动、手机体感
-- **数据记录**：本地个人最高分 + 当前浏览器本地排行榜（不上传）
+- **数据记录**：本地个人最高分 + 带累计玩家统计的全球排行榜
 - **许可证**：MIT License，允许自由下载、使用、修改与分发
 
 ## 2. 功能特性
@@ -23,7 +23,8 @@
 - 移动端适配：触摸拖动、设备方向体感、聚焦按钮、响应式 HUD
 - 音效反馈：命中、未命中、拾取、受击、Boss 等 Web Audio 合成音效
 - 本地最高分：保存在浏览器 `localStorage`
-- 本地排行榜：成绩保存在当前浏览器 `localStorage`，纯静态部署可用，不上传服务器
+- 全球排行榜：按玩家最高成绩排序，展示匿名玩家标识、排名和最高分
+- 玩家统计：累计记录首次有效游玩过的匿名玩家数
 - 二维码分享：局域网内可用手机扫码打开游戏
 
 ## 3. 运行环境
@@ -162,7 +163,7 @@ threejs-plane-game/
 │   └── data/                  旧版服务端数据目录
 ├── src/
 │   ├── main.js                HUD 模板与游戏启动
-│   ├── api.js                 本地排行榜读写（无网络请求）
+│   ├── api.js                 全局排行榜 API 客户端与本地降级
 │   ├── styles.css             HUD 与响应式样式
 │   ├── config.js              全局配置
 │   ├── core/                  输入、主控、工具与对象池
@@ -206,12 +207,12 @@ game-delivery-package/
 
 ## 7. 数据与隐私
 
-- 当前前端的排行榜是纯本地实现：个人最高分和排行榜记录只保存在当前浏览器的 `localStorage`，不会上传。
-- 浏览器存储不可用时自动降级为内存存储，本次会话仍可提交和查看；刷新后内存记录会丢失。
-- 不收集姓名、手机号、IP、精确位置或登录信息，也不需要 API Key、第三方账号或后端服务。
-- 建议使用匿名昵称，不要填写真实姓名、学号或联系方式。
-- 清除浏览器站点数据、更换浏览器或设备后，本地排行榜不会同步。
-- 仓库中的 `server/`、`worker.js` 与 `wrangler.jsonc` 是旧版服务端代码，当前前端不再调用。
+- 个人最高分保存在当前浏览器 `localStorage`；全球排行榜与累计玩家数保存在服务端。
+- 服务端只保存匿名昵称、最高分、波次、粗略设备类型、随机 `clientId` 和更新时间。
+- 不收集姓名、手机号、IP、精确位置或登录信息，也不需要 API Key 或第三方账号。
+- 玩家标识显示为 `clientId` 前 8 位，用于区分匿名玩家；建议使用匿名昵称，不要填写真实信息。
+- 在线服务不可用时自动降级为本地排行榜，并在界面上显示“本地模式”。
+- 清除浏览器站点数据或更换浏览器后，`clientId` 会变化，将被视为新玩家。
 
 ## 8. 许可证
 
@@ -280,13 +281,42 @@ releases/
 
 说明：仓库已包含 `render.yaml`，构建命令会自动安装依赖并执行 `npm run build`，无需手动上传 `dist/`。
 
-免费版限制：15 分钟无访问会休眠，下次打开需等待约 30–60 秒唤醒；当前前端的本地排行榜不依赖服务状态，也不会跨浏览器共享。
+免费版限制：15 分钟无访问会休眠，下次打开需等待约 30–60 秒唤醒；实例重启会清空排行榜与累计玩家数（数据保存在实例本地文件），生产环境建议使用 Cloudflare Worker + Durable Object。
 
-## 12. 公网部署（Netlify 纯静态）
+## 12. 公网部署（Netlify 前端 + Cloudflare Worker 接口）
 
-当前前端已改为纯静态实现，推荐直接部署到 Netlify。排行榜不再请求 `/api/*`，成绩保存在当前浏览器的 `localStorage`，因此不需要后端、函数或数据库。
+前端部署在 Netlify 静态托管；排行榜与累计玩家统计由 Cloudflare Worker 提供，数据存放在 Durable Object 单实例中，保证同一实例内的写入串行、读取实时。
 
-### Netlify 构建配置
+### 12.1 部署 Worker（接口与数据）
+
+仓库已包含 `worker.js` 与 `wrangler.jsonc`，Durable Object 类名为 `LeaderboardDurableObject`。
+
+```bash
+npm ci
+npx wrangler deploy
+```
+
+部署完成后得到形如 `https://threejs-plane-game.<子域>.workers.dev/` 的地址，该地址同时提供静态页面与 `/api/*` 接口（由 `wrangler.jsonc` 的 `assets` 绑定实现）。首次部署会自动创建 Durable Object 迁移，无需手动创建 KV 或数据库。
+
+### 12.2 接口说明
+
+| 接口 | 方法 | 参数 | 说明 |
+|---|---|---|---|
+| `/api/health` | GET | 无 | 健康检查与累计玩家数 |
+| `/api/stats` | GET | 无 | 累计玩家数 / 上榜人数 |
+| `/api/scores?limit=20` | GET | `limit`（1–100） | 全球排行榜 |
+| `/api/scores` | POST | JSON：`clientId`、`name`、`score`、`wave`、`level`、`device` | 提交成绩并登记玩家 |
+| `/api/players` | POST | JSON：`clientId` | 登记一次有效游玩 |
+| `/api/me?clientId=xxx` | GET | `clientId` | 查询本人最高分与排名 |
+| `/api/lan-urls` | GET | 无 | 当前公网地址，供二维码使用 |
+
+- **玩家标识**：浏览器随机生成的 `clientId`，排行榜展示其前 8 位。
+- **累计玩家数**：所有登记过或提交过成绩的去重 `clientId` 数量，与上榜人数分开统计。
+- **最高记录**：同一 `clientId` 只保留最高分，按分数从高到低排序，同分按先达成时间升序。
+- **实时性**：Durable Object 单实例串行处理写请求、读取不做缓存；前端排行榜打开时每 5 秒自动刷新，提交成绩后立即刷新。
+- **交叉域**：Worker 按请求 `Origin` 反射 `Access-Control-Allow-Origin` 并处理 `OPTIONS` 预检，Netlify 页面可跨域调用。
+
+### 12.3 部署 Netlify 前端
 
 | 配置项 | 值 |
 |---|---|
@@ -295,55 +325,49 @@ releases/
 | Base directory | 留空（仓库根目录就是本项目） |
 | Build command | `npm run build` |
 | Publish directory | `dist` |
+| Environment variable | `VITE_API_BASE` = Worker 地址，例如 `https://threejs-plane-game.<子域>.workers.dev` |
 
-无需配置：
+- `VITE_API_BASE` 留空时按同域 `/api/*` 请求，适合前端与接口同域部署（Render、Worker 直出）。
+- 不需要 Netlify Functions、Redirects，也不需要任何第三方数据库或 API Key。
 
-- `VITE_API_BASE`、`API_BASE` 等环境变量；
-- Netlify Functions、Redirects 或代理规则；
-- Supabase、Firebase、JSONBin 等第三方服务与 API Key。
+### 12.4 接口不可用时的降级
 
-保存配置后重新部署。Netlify 会从 `src/` 重新构建 `dist/`，浏览器需要刷新一次以加载新资源。
+`src/api.js` 会先校验 HTTP 状态与 `Content-Type`，只有真正的 JSON 才会解析。接口返回 HTML 404 时自动降级为本地排行榜，界面显示“本地模式（在线服务不可用）”，不会再出现 `Unexpected token '<'` 之类的 JSON 解析错误。
 
-### 为什么不会再出现提交报错
-
-旧版本向静态站点请求 `/api/*`。静态托管没有对应接口时返回 HTML 页面，前端再按 JSON 解析就会报 `Unexpected token '<', "<!DOCTYPE "... is not valid JSON`。
-
-现在：
-
-- `src/api.js` 直接使用 `localStorage` 读写排行榜；
-- `src/systems/ScoreService.js` 只调用本地函数，不再使用 `fetch()`；
-- `src/core/Game.js` 的二维码地址直接使用当前页面地址，不再请求 `/api/lan-urls`；
-- 浏览器开发者工具的 Network 面板中不会出现 `/api/` 请求。
-
-### 本地排行榜行为
-
-- 排行榜是**当前浏览器本地**的，不会在不同玩家、设备或浏览器之间共享。
-- 每个浏览器最多保留 50 条记录，面板默认显示前 20 名；同一 `clientId` 只保留最高分。
-- 昵称最多 16 个字符，身份由浏览器随机生成的 `clientId` 区分，不上传服务器。
-- 清除站点数据、更换浏览器或设备后，本地排行榜不会同步。
-- 隐私模式或存储配额不足时自动降级为内存存储，本次会话仍可提交和查看；刷新后内存记录会丢失。
-- 页面文案会明确显示“本地排行榜（当前浏览器）”“已保存到本地排行榜”等状态。
-
-### Netlify 浮层遮挡处理
-
-`src/styles.css` 会隐藏常见的 Netlify 徽标、横幅和身份组件浮层，并提高 `.hud` 的层级；底部“聚焦”“音效”“道具”“种子模式”等按钮也会上移，避免被托管平台浮窗遮挡。页面布局仍按桌面端与移动端分别适配。
-
-### 旧版后端代码
-
-仓库中仍保留 `server/`、`worker.js` 与 `wrangler.jsonc`，供历史版本参考。当前前端不调用它们，也不影响 Netlify 静态部署。若以后要恢复跨玩家排行榜，需要同时改回 `src/api.js`、`src/systems/ScoreService.js` 并另行部署后端。
-
-### 本地验证
+### 12.5 本地开发与验证
 
 ```bash
 npm ci
 npm run build
-npm run preview
+npm run server          # 本地接口 + 静态页面，默认端口 3001
+# 另开终端：前端指向本地接口
+VITE_API_BASE=http://127.0.0.1:3001 npm run dev
 ```
 
 验证清单：
 
-1. 打开预览地址，点击“排行榜”，标题应为“本地排行榜（当前浏览器）”。
-2. 完成一局后点击“保存成绩”，状态应显示“已保存到本地排行榜 · 本机第 N 名”。
-3. 刷新页面再次打开排行榜，刚才的成绩仍在。
-4. DevTools 的 Network 过滤 `/api/`，结果应为 0；Console 不应有 JSON 解析错误。
-5. 在手机尺寸下确认“聚焦”“音效”“道具”“种子模式”可见且可点击。
+1. 打开“排行榜”，标题为“全球排行榜”，并显示“累计玩家：N 人”。
+2. 完成一局后点击“保存成绩”，状态显示“提交成功 · 全球第 N 名 · 累计 N 位玩家”。
+3. 排行榜每行展示排名、玩家标识（`clientId` 前 8 位）与昵称、最高分、波次。
+4. 用另一个浏览器打开同一地址并提交成绩，确认累计玩家数增加、榜单出现新玩家。
+5. 排行榜面板保持打开 5 秒以上，数据应自动刷新。
+6. 停止本地接口后，页面应显示“本地模式”而不是报错，Console 无 JSON 解析错误。
+
+### 12.6 Netlify 浮层遮挡处理
+
+`src/styles.css` 会隐藏常见的 Netlify 徽标、横幅和身份组件浮层，并提高 `.hud` 的层级；底部“聚焦”“音效”“道具”“种子模式”等按钮也会上移，避免被托管平台浮窗遮挡。页面布局仍按桌面端与移动端分别适配。
+
+### 12.7 服务端代码说明
+
+- `worker.js` + `wrangler.jsonc`：生产环境接口，使用 Durable Object 持久化。
+- `server/index.js`：本地 Node 服务，接口行为一致，数据写入 `server/data/scores.json` 与 `server/data/players.json`，用于本地开发和离线交付包。
+- 前端通过 `VITE_API_BASE` 在两者之间切换；两者都不可用时自动使用浏览器本地存储。
+
+### 12.8 本地离线包
+
+```bash
+npm run package
+npm run package:delivery
+```
+
+交付包内含源码、已构建页面、Node 运行时与旧版服务端示例，可直接双击 `start.bat` 离线运行。

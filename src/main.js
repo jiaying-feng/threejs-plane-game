@@ -78,13 +78,13 @@ hud.innerHTML = `
     <div id="result-highlights" class="result-highlights"></div>
     <div id="achievements" class="achievements"></div>
     <div class="score-submit">
-      <div class="score-submit-title">成绩记录（仅保存在本机浏览器）</div>
+      <div class="score-submit-title">成绩记录（匿名上传全球排行榜）</div>
       <div id="local-best" class="local-best"></div>
       <div class="score-submit-row">
         <input id="player-name" class="player-name" type="text" maxlength="16" placeholder="输入昵称" autocomplete="nickname" />
         <button id="score-submit" type="button">保存成绩</button>
       </div>
-      <div class="privacy-note">成绩仅保存在当前浏览器，不会上传。建议使用匿名昵称，请勿填写真实信息。</div>
+      <div class="privacy-note">成绩与匿名玩家标识会上传至全球排行榜。请勿填写真实姓名、学号或联系方式。</div>
       <div id="submit-status" class="submit-status"></div>
     </div>
     <button id="result-restart" type="button">重新开始</button>
@@ -92,9 +92,10 @@ hud.innerHTML = `
   </div>
   <div id="board-panel" class="board-panel">
     <div class="board-head">
-      <div class="board-title">本地排行榜（当前浏览器）</div>
+      <div class="board-title">全球排行榜</div>
       <button id="board-close" class="board-close" type="button">关闭</button>
     </div>
+    <div id="board-count" class="board-count">累计玩家：--</div>
     <div id="board-status" class="board-status"></div>
     <div id="board-me" class="board-me"></div>
     <div class="board-columns"><span>排名</span><span>玩家</span><span>分数</span><span>波次</span></div>

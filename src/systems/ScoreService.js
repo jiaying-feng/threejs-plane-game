@@ -1,4 +1,4 @@
-import { fetchBoard, fetchMe, submitScore } from '../api.js';
+import { fetchBoard, fetchMe, fetchStats, registerPlay, submitScore } from '../api.js';
 
 const LOCAL_KEY = 'threejs-plane-local-best-v1';
 const CLIENT_KEY = 'threejs-plane-client-id-v1';
@@ -43,8 +43,10 @@ export class ScoreService {
       combo: 1,
       updatedAt: 0,
     });
-    this.online = true;
+    this.online = false;
+    this.source = 'local';
     this.lastError = '';
+    this._playRegistered = false;
   }
 
   get deviceLabel() {
@@ -52,6 +54,13 @@ export class ScoreService {
     if (/iPad|Tablet|PlayBook/i.test(ua)) return '平板';
     if (/iPhone|Android.*Mobile|Mobile/i.test(ua)) return '手机';
     return '电脑';
+  }
+
+  _applySource(data) {
+    this.source = data?.source === 'online' ? 'online' : 'local';
+    this.online = this.source === 'online';
+    this.lastError = '';
+    return data;
   }
 
   saveLocal(result) {
@@ -81,10 +90,30 @@ export class ScoreService {
     return cleaned;
   }
 
+  async registerPlay() {
+    if (this._playRegistered) return { ok: true, registered: false, source: this.source };
+    this._playRegistered = true;
+    try {
+      return this._applySource(await registerPlay(this.clientId));
+    } catch (error) {
+      this.lastError = error.message || '玩家登记失败';
+      return { ok: false, error: this.lastError, source: this.source };
+    }
+  }
+
+  async fetchStats() {
+    try {
+      return this._applySource(await fetchStats());
+    } catch (error) {
+      this.lastError = error.message || '统计读取失败';
+      return { ok: false, error: this.lastError, source: this.source };
+    }
+  }
+
   async submit(result, name) {
     const playerName = this.setName(name || this.name);
     try {
-      const data = submitScore({
+      const data = await submitScore({
         clientId: this.clientId,
         name: playerName,
         score: result.score,
@@ -92,25 +121,20 @@ export class ScoreService {
         level: result.level,
         device: this.deviceLabel,
       });
-      if (!data.ok) throw new Error(data.error || '保存失败');
-      this.online = true;
-      this.lastError = '';
-      return data;
+      if (!data?.ok) throw new Error(data?.error || '提交失败');
+      return this._applySource(data);
     } catch (error) {
-      this.online = false;
-      this.lastError = error.message || '本地存储不可用';
+      this.lastError = error.message || '提交失败';
       throw error;
     }
   }
 
   async fetchBoard(limit = 20) {
     try {
-      const data = fetchBoard(limit);
-      this.online = true;
-      this.lastError = '';
-      return data;
+      const data = await fetchBoard(limit);
+      if (!data?.ok) throw new Error(data?.error || '读取失败');
+      return this._applySource(data);
     } catch (error) {
-      this.online = false;
       this.lastError = error.message || '读取失败';
       throw error;
     }
@@ -118,12 +142,10 @@ export class ScoreService {
 
   async fetchMe() {
     try {
-      const data = fetchMe(this.clientId);
-      this.online = true;
-      this.lastError = '';
-      return data;
+      const data = await fetchMe(this.clientId);
+      if (!data?.ok) throw new Error(data?.error || '读取失败');
+      return this._applySource(data);
     } catch (error) {
-      this.online = false;
       this.lastError = error.message || '读取失败';
       throw error;
     }
