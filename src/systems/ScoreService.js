@@ -1,4 +1,4 @@
-import { apiUrl } from '../api.js';
+import { fetchBoard, fetchMe, submitScore } from '../api.js';
 
 const LOCAL_KEY = 'threejs-plane-local-best-v1';
 const CLIENT_KEY = 'threejs-plane-client-id-v1';
@@ -43,7 +43,7 @@ export class ScoreService {
       combo: 1,
       updatedAt: 0,
     });
-    this.online = false;
+    this.online = true;
     this.lastError = '';
   }
 
@@ -81,50 +81,51 @@ export class ScoreService {
     return cleaned;
   }
 
-  async _request(path, options = {}) {
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 5000);
-    try {
-      const response = await fetch(path, {
-        ...options,
-        signal: controller.signal,
-        headers: { 'Content-Type': 'application/json', ...(options.headers || {}) },
-      });
-      const data = await response.json();
-      if (!response.ok || !data.ok) throw new Error(data.error || `请求失败 ${response.status}`);
-      this.online = true;
-      this.lastError = '';
-      return data;
-    } catch (error) {
-      this.online = false;
-      this.lastError = error.name === 'AbortError' ? '网络超时' : error.message;
-      throw error;
-    } finally {
-      clearTimeout(timer);
-    }
-  }
-
   async submit(result, name) {
     const playerName = this.setName(name || this.name);
-    const data = await this._request(apiUrl('/api/scores'), {
-      method: 'POST',
-      body: JSON.stringify({
+    try {
+      const data = submitScore({
         clientId: this.clientId,
         name: playerName,
         score: result.score,
         wave: result.wave,
         level: result.level,
         device: this.deviceLabel,
-      }),
-    });
-    return data;
+      });
+      if (!data.ok) throw new Error(data.error || '保存失败');
+      this.online = true;
+      this.lastError = '';
+      return data;
+    } catch (error) {
+      this.online = false;
+      this.lastError = error.message || '本地存储不可用';
+      throw error;
+    }
   }
 
   async fetchBoard(limit = 20) {
-    return this._request(apiUrl(`/api/scores?limit=${limit}`));
+    try {
+      const data = fetchBoard(limit);
+      this.online = true;
+      this.lastError = '';
+      return data;
+    } catch (error) {
+      this.online = false;
+      this.lastError = error.message || '读取失败';
+      throw error;
+    }
   }
 
   async fetchMe() {
-    return this._request(apiUrl(`/api/me?clientId=${encodeURIComponent(this.clientId)}`));
+    try {
+      const data = fetchMe(this.clientId);
+      this.online = true;
+      this.lastError = '';
+      return data;
+    } catch (error) {
+      this.online = false;
+      this.lastError = error.message || '读取失败';
+      throw error;
+    }
   }
 }

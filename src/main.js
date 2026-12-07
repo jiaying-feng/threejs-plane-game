@@ -77,13 +77,13 @@ hud.innerHTML = `
     <div id="result-highlights" class="result-highlights"></div>
     <div id="achievements" class="achievements"></div>
     <div class="score-submit">
-      <div class="score-submit-title">成绩记录</div>
+      <div class="score-submit-title">成绩记录（仅保存在本机浏览器）</div>
       <div id="local-best" class="local-best"></div>
       <div class="score-submit-row">
         <input id="player-name" class="player-name" type="text" maxlength="16" placeholder="输入昵称" autocomplete="nickname" />
-        <button id="score-submit" type="button">提交成绩</button>
+        <button id="score-submit" type="button">保存成绩</button>
       </div>
-      <div class="privacy-note">建议使用匿名昵称，请勿填写真实姓名、学号或联系方式。</div>
+      <div class="privacy-note">成绩仅保存在当前浏览器，不会上传。建议使用匿名昵称，请勿填写真实信息。</div>
       <div id="submit-status" class="submit-status"></div>
     </div>
     <button id="result-restart" type="button">重新开始</button>
@@ -91,7 +91,7 @@ hud.innerHTML = `
   </div>
   <div id="board-panel" class="board-panel">
     <div class="board-head">
-      <div class="board-title">全球排行榜</div>
+      <div class="board-title">本地排行榜（当前浏览器）</div>
       <button id="board-close" class="board-close" type="button">关闭</button>
     </div>
     <div id="board-status" class="board-status"></div>
@@ -109,7 +109,7 @@ hud.innerHTML = `
     </div>
     <img id="qr-image" class="qr-image" alt="游戏访问二维码" />
     <div id="qr-url" class="qr-url"></div>
-    <div id="qr-note" class="qr-note">手机与电脑需在同一 WiFi。首次打开自签 HTTPS 时请点“继续访问”。</div>
+    <div id="qr-note" class="qr-note">扫描当前页面地址即可在手机打开游戏。</div>
     <button id="qr-copy" type="button">复制此地址</button>
   </div>
   <div class="hint">鼠标瞄准并驾驶 · 准星自动吸附 · 按住 F 聚焦 · 1/2/3 或滚轮切换武器 · 空格用最近道具 · Z/X/C/V/B 使用道具 · R 重开</div>

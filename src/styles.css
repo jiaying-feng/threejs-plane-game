@@ -14,6 +14,27 @@ body,
   background: #05070f;
 }
 
+/* 隐藏 Netlify 注入的浮窗/推广角标，避免遮挡游戏底部按钮 */
+#netlify-identity-widget,
+.netlify-identity-widget,
+.netlify-badge,
+.netlify-banner,
+.netlify-widget,
+iframe[src*="netlify"],
+[class*="netlify-badge"],
+[class*="netlify-banner"],
+[id*="netlify-badge"] {
+  display: none !important;
+  visibility: hidden !important;
+  opacity: 0 !important;
+  pointer-events: none !important;
+}
+
+/* 游戏 HUD 始终置于托管平台注入内容之上 */
+.hud {
+  z-index: 2147483000;
+}
+
 #game-canvas {
   display: block;
   width: 100%;
@@ -1102,5 +1123,35 @@ body,
 
   .hud .score-submit-row {
     flex-direction: column;
+  }
+}
+
+/* 底部 UI 整体上移，避开托管平台浮窗；放在文件末尾以覆盖媒体查询中的原值 */
+.hud .item-toggle,
+.hud .tilt-toggle,
+.hud .seed-toggle {
+  bottom: 72px !important;
+}
+
+.hud .sound-toggle,
+.hud .focus-toggle,
+.hud .tilt-meter {
+  bottom: 122px !important;
+}
+
+@media (max-width: 640px) {
+  .hud .item-toggle,
+  .hud .seed-toggle {
+    bottom: 64px !important;
+  }
+
+  .hud .tilt-toggle,
+  .hud .sound-toggle,
+  .hud .focus-toggle {
+    bottom: 110px !important;
+  }
+
+  .hud .tilt-meter {
+    bottom: 156px !important;
   }
 }

@@ -8,7 +8,7 @@
 - **游玩方式**：打开网页即可游玩，无需安装客户端
 - **支持设备**：桌面电脑、手机、平板
 - **控制方式**：键盘、鼠标、触摸拖动、手机体感
-- **数据记录**：本地个人最高分 + 全局在线排行榜
+- **数据记录**：本地个人最高分 + 当前浏览器本地排行榜（不上传）
 - **许可证**：MIT License，允许自由下载、使用、修改与分发
 
 ## 2. 功能特性
@@ -22,7 +22,7 @@
 - 移动端适配：触摸拖动、设备方向体感、聚焦按钮、响应式 HUD
 - 音效反馈：命中、未命中、拾取、受击、Boss 等 Web Audio 合成音效
 - 本地最高分：保存在浏览器 `localStorage`
-- 全局排行榜：由轻量 Node 服务持久化保存所有玩家历史最高分
+- 本地排行榜：成绩保存在当前浏览器 `localStorage`，纯静态部署可用，不上传服务器
 - 二维码分享：局域网内可用手机扫码打开游戏
 
 ## 3. 运行环境
@@ -157,10 +157,11 @@ threejs-plane-game/
 │   ├── start-https.mjs        HTTPS 启动入口
 │   └── package-game.mjs       离线运行包打包脚本
 ├── server/
-│   ├── index.js               静态页面与排行榜 API
-│   └── data/                  排行榜数据目录
+│   ├── index.js               旧版 Node 服务（当前前端不依赖）
+│   └── data/                  旧版服务端数据目录
 ├── src/
 │   ├── main.js                HUD 模板与游戏启动
+│   ├── api.js                 本地排行榜读写（无网络请求）
 │   ├── styles.css             HUD 与响应式样式
 │   ├── config.js              全局配置
 │   ├── core/                  输入、主控、工具与对象池
@@ -188,10 +189,10 @@ game-delivery-package/
 ├── dist/                      已构建的游戏页面
 ├── runtime/                   内置 Node 运行时
 ├── server/
-│   ├── index.js               服务端源码
-│   ├── index.mjs              服务端运行入口
+│   ├── index.js               旧版服务端源码（当前前端不依赖）
+│   ├── index.mjs              旧版服务端运行入口
 │   ├── certs/                 HTTPS 自签证书
-│   └── data/                  空排行榜数据
+│   └── data/                  旧版服务端数据目录
 ├── start.bat                  Windows 本机启动
 ├── start.sh                   macOS/Linux 本机启动
 ├── start-lan.bat              Windows HTTP 局域网启动
@@ -204,11 +205,12 @@ game-delivery-package/
 
 ## 7. 数据与隐私
 
-- 本地个人最高分保存在浏览器 `localStorage`。
-- 排行榜服务端只保存匿名昵称、分数、波次、粗略设备类型和随机 `clientId`。
-- 不收集姓名、手机号、IP、精确位置或登录信息。
+- 当前前端的排行榜是纯本地实现：个人最高分和排行榜记录只保存在当前浏览器的 `localStorage`，不会上传。
+- 浏览器存储不可用时自动降级为内存存储，本次会话仍可提交和查看；刷新后内存记录会丢失。
+- 不收集姓名、手机号、IP、精确位置或登录信息，也不需要 API Key、第三方账号或后端服务。
 - 建议使用匿名昵称，不要填写真实姓名、学号或联系方式。
-- `server/data/scores.json` 与 `server/certs/` 不应提交到公开仓库。
+- 清除浏览器站点数据、更换浏览器或设备后，本地排行榜不会同步。
+- 仓库中的 `server/`、`worker.js` 与 `wrangler.jsonc` 是旧版服务端代码，当前前端不再调用。
 
 ## 8. 许可证
 
@@ -277,60 +279,70 @@ releases/
 
 说明：仓库已包含 `render.yaml`，构建命令会自动安装依赖并执行 `npm run build`，无需手动上传 `dist/`。
 
-免费版限制：15 分钟无访问会休眠，下次打开需等待约 30–60 秒唤醒；服务重启后在线排行榜会清空（本地最高分仍保存在各浏览器 `localStorage`）。若需持久排行榜，可后续接入外部数据库。
+免费版限制：15 分钟无访问会休眠，下次打开需等待约 30–60 秒唤醒；当前前端的本地排行榜不依赖服务状态，也不会跨浏览器共享。
 
-## 12. 公网部署（Cloudflare Workers，前后端同域）
+## 12. 公网部署（Netlify 纯静态）
 
-仓库已包含 `wrangler.jsonc` 与 `worker.js`，前端页面与排行榜 API 部署在同一个 Worker 上，不存在跨域问题。
+当前前端已改为纯静态实现，推荐直接部署到 Netlify。排行榜不再请求 `/api/*`，成绩保存在当前浏览器的 `localStorage`，因此不需要后端、函数或数据库。
 
-1. 在 Cloudflare Workers 中连接 GitHub 仓库，配置：
-   - Build command: `npm run build`
-   - Deploy command: `npx wrangler deploy`
-2. 部署完成后得到形如 `https://threejs-plane-game.<子域>.workers.dev/` 的地址。
-3. 打开该地址即可游玩，排行榜接口为同域的 `/api/*`。
+### Netlify 构建配置
 
-### 排行榜接口说明
+| 配置项 | 值 |
+|---|---|
+| Repository | `https://github.com/jiaying-feng/threejs-plane-game.git` |
+| Branch | `main` |
+| Base directory | 留空（仓库根目录就是本项目） |
+| Build command | `npm run build` |
+| Publish directory | `dist` |
 
-| 接口 | 方法 | 参数 | 说明 |
-|---|---|---|---|
-| `/api/health` | GET | 无 | 健康检查 |
-| `/api/scores?limit=20` | GET | `limit`（1–100） | 排行榜 |
-| `/api/scores` | POST | JSON：`clientId`、`name`、`score`、`wave`、`level`、`device` | 提交成绩 |
-| `/api/me?clientId=xxx` | GET | `clientId` | 查询本人成绩与排名 |
-| `/api/lan-urls` | GET | 无 | 返回当前公网地址，供游戏内二维码使用 |
+无需配置：
 
-- **接口来源**：与前端同域部署的 `worker.js`，无需第三方账号。
-- **认证方式**：无认证、匿名提交。玩家身份由浏览器随机生成的 `clientId` 区分，服务端不收集姓名、手机号、IP 或精确位置。
-- **CORS**：Worker 按请求 `Origin` 反射 `Access-Control-Allow-Origin`，并处理 `OPTIONS` 预检，前后端分离部署也可调用。
-- **错误处理**：请求 5 秒超时；HTTP 错误码与 `ok:false` 响应会转成提示；排行榜不可用时 UI 自动降级为本地最高分。
+- `VITE_API_BASE`、`API_BASE` 等环境变量；
+- Netlify Functions、Redirects 或代理规则；
+- Supabase、Firebase、JSONBin 等第三方服务与 API Key。
 
-### 排行榜持久化（可选）
+保存配置后重新部署。Netlify 会从 `src/` 重新构建 `dist/`，浏览器需要刷新一次以加载新资源。
 
-默认使用 Worker 实例内存，重启后记录会清空。如需持久化：
+### 为什么不会再出现提交报错
 
-1. 在 Cloudflare 控制台创建 KV namespace，例如 `threejs-plane-scores`。
-2. 在 `wrangler.jsonc` 中增加绑定（把 `ID` 换成控制台显示的实际值）：
-   ```jsonc
-   "kv_namespaces": [
-     { "binding": "SCORES_KV", "id": "YOUR_KV_NAMESPACE_ID" }
-   ]
-   ```
-3. 重新部署。Worker 检测到 `SCORES_KV` 后会自动把排行榜写入 KV。
+旧版本向静态站点请求 `/api/*`。静态托管没有对应接口时返回 HTML 页面，前端再按 JSON 解析就会报 `Unexpected token '<', "<!DOCTYPE "... is not valid JSON`。
 
-### 前后端分离（可选）
+现在：
 
-如果前端部署在其他平台，构建时指定 API 绝对地址即可：
+- `src/api.js` 直接使用 `localStorage` 读写排行榜；
+- `src/systems/ScoreService.js` 只调用本地函数，不再使用 `fetch()`；
+- `src/core/Game.js` 的二维码地址直接使用当前页面地址，不再请求 `/api/lan-urls`；
+- 浏览器开发者工具的 Network 面板中不会出现 `/api/` 请求。
 
-```bash
-VITE_API_BASE=https://threejs-plane-game.<子域>.workers.dev npm run build
-```
+### 本地排行榜行为
 
-前端请求地址统一由 `src/api.js` 生成，默认空前缀（同域相对路径），无需改动各调用点。
+- 排行榜是**当前浏览器本地**的，不会在不同玩家、设备或浏览器之间共享。
+- 每个浏览器最多保留 50 条记录，面板默认显示前 20 名；同一 `clientId` 只保留最高分。
+- 昵称最多 16 个字符，身份由浏览器随机生成的 `clientId` 区分，不上传服务器。
+- 清除站点数据、更换浏览器或设备后，本地排行榜不会同步。
+- 隐私模式或存储配额不足时自动降级为内存存储，本次会话仍可提交和查看；刷新后内存记录会丢失。
+- 页面文案会明确显示“本地排行榜（当前浏览器）”“已保存到本地排行榜”等状态。
+
+### Netlify 浮层遮挡处理
+
+`src/styles.css` 会隐藏常见的 Netlify 徽标、横幅和身份组件浮层，并提高 `.hud` 的层级；底部“聚焦”“音效”“道具”“种子模式”等按钮也会上移，避免被托管平台浮窗遮挡。页面布局仍按桌面端与移动端分别适配。
+
+### 旧版后端代码
+
+仓库中仍保留 `server/`、`worker.js` 与 `wrangler.jsonc`，供历史版本参考。当前前端不调用它们，也不影响 Netlify 静态部署。若以后要恢复跨玩家排行榜，需要同时改回 `src/api.js`、`src/systems/ScoreService.js` 并另行部署后端。
 
 ### 本地验证
 
 ```bash
+npm ci
 npm run build
-npx wrangler dev --local --port 8787
-# 另开终端：curl http://127.0.0.1:8787/api/health
+npm run preview
 ```
+
+验证清单：
+
+1. 打开预览地址，点击“排行榜”，标题应为“本地排行榜（当前浏览器）”。
+2. 完成一局后点击“保存成绩”，状态应显示“已保存到本地排行榜 · 本机第 N 名”。
+3. 刷新页面再次打开排行榜，刚才的成绩仍在。
+4. DevTools 的 Network 过滤 `/api/`，结果应为 0；Console 不应有 JSON 解析错误。
+5. 在手机尺寸下确认“聚焦”“音效”“道具”“种子模式”可见且可点击。

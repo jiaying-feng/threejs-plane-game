@@ -22,7 +22,6 @@ import {
   POWERUP_ICONS,
 } from '../entities/PowerUp.js';
 import { CONFIG } from '../config.js';
-import { apiUrl } from '../api.js';
 import { damp, rand, randInt, setSeed, getSeed } from './Utils.js';
 import { BOSS_VARIANTS, BOSS_VARIANT_NAMES } from '../entities/Boss.js';
 
@@ -905,31 +904,15 @@ export class Game {
     return true;
   }
 
-  async _resolvePhoneUrl() {
-    if (this._isPublicSecureHost()) {
-      const url = `${window.location.origin}${window.location.pathname}`;
-      this._qrUrl = url;
-      if (this._qrUrlEl) this._qrUrlEl.textContent = url;
-      if (this._qrNoteEl) {
-        this._qrNoteEl.textContent = '这是公网 HTTPS 地址，在任何网络下都可打开。扫码或复制后即可直接进入游戏，体感控制可用。';
-      }
-      return url;
-    }
-    if (this._qrNoteEl) {
-      this._qrNoteEl.textContent = '手机与电脑需在同一 WiFi。首次打开自签 HTTPS 时请点“继续访问”。';
-    }
-    let url = window.location.href;
-    try {
-      const response = await fetch(apiUrl('/api/lan-urls'));
-      const data = await response.json();
-      if (data.ok && Array.isArray(data.urls) && data.urls.length) {
-        url = data.urls[0];
-      }
-    } catch {
-      // 接口不可用时退回当前页面地址
-    }
+  _resolvePhoneUrl() {
+    const url = `${window.location.origin}${window.location.pathname}`;
     this._qrUrl = url;
     if (this._qrUrlEl) this._qrUrlEl.textContent = url;
+    if (this._qrNoteEl) {
+      this._qrNoteEl.textContent = this._isPublicSecureHost()
+        ? '这是当前游戏页面的公网 HTTPS 地址，手机扫码或复制链接即可打开，体感控制可用。'
+        : '请用手机扫描当前页面地址；若本机不是 HTTPS，体感控制可能不可用。';
+    }
     return url;
   }
 
@@ -974,7 +957,7 @@ export class Game {
     if (this._submitting || !this._lastRun) return;
     this._submitting = true;
     if (this._scoreSubmitEl) this._scoreSubmitEl.disabled = true;
-    this._setSubmitStatus('正在提交…');
+    this._setSubmitStatus('正在保存…');
     try {
       const data = await this.scoreService.submit(
         this._lastRun,
@@ -982,8 +965,8 @@ export class Game {
       );
       this._setSubmitStatus(
         data.updated
-          ? `提交成功 · 全球第 ${data.rank ?? 1} 名`
-          : `已保留历史最高分 · 全球第 ${data.rank ?? '-'} 名`,
+          ? `已保存到本地排行榜 · 本机第 ${data.rank ?? 1} 名`
+          : `已保留历史最高分 · 本机第 ${data.rank ?? '-'} 名`,
       );
       this.audioSystem.ui();
       if (this._boardOpen) this._refreshBoard();
@@ -1014,7 +997,7 @@ export class Game {
 
   async _refreshBoard() {
     if (!this._boardStatusEl) return;
-    this._boardStatusEl.textContent = '正在连接在线排行榜…';
+    this._boardStatusEl.textContent = '正在读取本地排行榜…';
     this._boardStatusEl.classList.remove('error');
     try {
       const [board, me] = await Promise.all([
@@ -1023,7 +1006,7 @@ export class Game {
       ]);
       this._renderBoard(board, me);
     } catch {
-      this._boardStatusEl.textContent = `在线排行不可用（${this.scoreService.lastError || '离线'}），仅显示本地记录`;
+      this._boardStatusEl.textContent = `本地排行榜读取失败（${this.scoreService.lastError || '存储不可用'}），仅显示本次最高分`;
       this._boardStatusEl.classList.add('error');
       const local = this.scoreService.localBest;
       this._renderBoard(
@@ -1036,8 +1019,8 @@ export class Game {
   _renderBoard(board, me) {
     if (this._boardStatusEl && !this._boardStatusEl.classList.contains('error')) {
       this._boardStatusEl.textContent = board.totalPlayers
-        ? `在线玩家 ${board.totalPlayers} 人 · 展示各玩家历史最高分`
-        : '暂无在线记录，成为第一名';
+        ? `已保存 ${board.totalPlayers} 条本地记录 · 仅保存在当前浏览器`
+        : '暂无本地记录，成为第一名';
     }
     const local = this.scoreService.localBest;
     if (this._boardMeEl) {
@@ -1048,8 +1031,8 @@ export class Game {
       this._boardMeEl.append(
         label,
         document.createTextNode(
-          `本地 ${local.score || 0} 分 · 在线 ${online} 分` +
-            (me?.rank ? ` · 全球第 ${me.rank} 名` : ''),
+          `本次最高 ${local.score || 0} 分 · 本地记录 ${online} 分` +
+            (me?.rank ? ` · 本机第 ${me.rank} 名` : ''),
         ),
       );
     }
@@ -1060,7 +1043,7 @@ export class Game {
     if (!rows.length) {
       const empty = document.createElement('div');
       empty.className = 'board-empty';
-      empty.textContent = '还没有在线记录';
+      empty.textContent = '还没有本地记录';
       list.append(empty);
       return;
     }
