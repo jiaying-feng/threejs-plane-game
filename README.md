@@ -265,3 +265,16 @@ npm run package:delivery
 ```text
 releases/
 ```
+
+## 11. 公网部署（Render 免费版）
+
+适合希望“自己电脑不用开机，别人随时可玩”的场景：
+
+1. 用 GitHub 账号注册 Render：https://dashboard.render.com/
+2. 点击 **New + → Blueprint**，连接本仓库 `threejs-plane-game`，Render 会自动识别根目录的 `render.yaml`。
+3. 确认服务配置为免费计划（Free），点击 **Create Resources**。
+4. 等待构建完成后，得到形如 `https://threejs-plane-game.onrender.com/` 的地址，任何人打开即可游玩，手机体感可用。
+
+说明：仓库已包含 `render.yaml`，构建命令会自动安装依赖并执行 `npm run build`，无需手动上传 `dist/`。
+
+免费版限制：15 分钟无访问会休眠，下次打开需等待约 30–60 秒唤醒；服务重启后在线排行榜会清空（本地最高分仍保存在各浏览器 `localStorage`）。若需持久排行榜，可后续接入外部数据库。
